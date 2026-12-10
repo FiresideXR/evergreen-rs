@@ -17,6 +17,8 @@
 // AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH 
 // THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+use std::fmt::LowerHex;
+
 use sha2::Digest;
 
 #[derive(Debug)]
@@ -25,6 +27,13 @@ pub struct Room {
     payload: String,
     salt: u64,
     hashed_room_id: u128,
+}
+
+impl std::fmt::Display for Room {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "room-{}", self.hashed_room_id)?;
+        Ok(())
+    }
 }
 
 

@@ -17,7 +17,7 @@
 // AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH 
 // THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-use evergreen::prelude::*;
+use evergreen::{prelude::*, rooms::Room};
 
 
 const SERVER_LIST: [&'static str; 1] = ["localhost"];
@@ -25,17 +25,26 @@ const SERVER_LIST: [&'static str; 1] = ["localhost"];
 const APP_ID: &str = "com.dungenrobot.chatroom";
 
 
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
 
+    let (client, _identity) = quickstart().await;
+
+    do_client_loop(client).await
+}
 
 
 // Do not use this in production. 
 // This thing panics at like every kind of failure. It has zero proper error handling
+// This is literally just for a demo. Please please please do not use this
 async fn quickstart() -> (Client, Identity) {
     let identity = Identity::generate();
     let client_config = ClientConfig::new(identity.clone(), RoomTransition::Load);
     let client = Client::create_and_start(client_config).await.unwrap();
 
     let room = SERVER_LIST.find_or_host(APP_ID).await.unwrap();
+
+    println!("{room}");
 
     let peer_list = SERVER_LIST.find_peers(room.room_id()).await.unwrap();
 
@@ -49,60 +58,42 @@ async fn quickstart() -> (Client, Identity) {
 }
 
 
+async fn do_client_loop(mut client: Client) -> anyhow::Result<()> {
+    loop { 
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()>{
+        let Some(network_event) = client.get_next_event().await else {break};
 
-    let (client, identity) = quickstart().await;
+        match network_event {
+            NetworkEvent::NewRoomJoined(room) => {
 
-    tokio::select! {
-        _ = client.stopped() => {
-            return Ok(())
-        },
+            },
 
-        
+            NetworkEvent::JoinRequested(request, peer) => {
+                
+            },
+            NetworkEvent::PeerJoined(peer) => {
 
-        network_event = client.get_next_event() => {
+                print!("Peer: {} joined with public key: {:?}", peer.name, peer.identity)
+            },
+            NetworkEvent::PeerLeft(peer) => {
 
-            print!("{:?}", &network_event);
+            },
+            NetworkEvent::Packet(sending_peer, data) => {
 
-            match network_event {
+            },
+            NetworkEvent::StatusRequested(peer, request) => {
 
-                NetworkEvent::NewRoomJoined(room) => {
-
-                },
-
-                NetworkEvent::JoinRequested(request, peer) => {
-                    
-                },
-                NetworkEvent::PeerJoined(peer) => {
-
-                    print!("Peer: {} joined with public key: {:?}", peer.name, peer.identity)
-                },
-                NetworkEvent::PeerLeft(peer) => {
-
-                },
-                NetworkEvent::Packet(sending_peer, data) => {
-
-                },
-                NetworkEvent::StatusRequested(peer, request) => {
-
-                }
-
-                //???
-                // NetworkEvent::FriendshipRequested(peer) => {
-
-                // },
-                // NetworkEvent::FriendshipAccepted(peer) => {
-
-                // },
             }
 
+            //???
+            // NetworkEvent::FriendshipRequested(peer) => {
 
+            // },
+            // NetworkEvent::FriendshipAccepted(peer) => {
 
-            
+            // },
         }
+        
     }
-
     Ok(())
 }

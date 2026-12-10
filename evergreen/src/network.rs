@@ -23,6 +23,9 @@ use crate::types::Peer;
 
 use tokio::sync::oneshot;
 
+/// A generic struct used for various ['NetworkEvents'](NetworkEvent)
+/// 
+/// 
 #[derive(Debug)]
 pub struct Request {
     inner_sender: oneshot::Sender<bool>

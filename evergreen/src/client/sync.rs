@@ -42,21 +42,8 @@ impl From<u8> for RoomID {
 // Perf gain would also probably be negligible. This Arc isn't being cloned and dropped *that* often.
 pub type SharedState = Arc<ClientState>;
 
-#[derive(Debug, Clone)]
-pub enum NetworkEvent {
-    // There are better ways to do this. I'd love to figure out some sort of shared arena. For now it's #goodenough
-    /// Broadcast the data to all peers in shared rooms.
-    SendData(Arc<[u8]>), 
-    ChangeRooms(RoomID),
-}
-
 pub enum InternalEvents {
     GatherPeers(RoomID, mpsc::Sender<String>),
-}
-
-pub struct Update {
-    pub sender: iroh::EndpointId,
-    pub event: NetworkEvent,
 }
 
 
