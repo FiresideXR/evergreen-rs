@@ -20,7 +20,7 @@
 use crate::types::Identity;
 
 
-
+#[derive(Debug)]
 pub enum RoomTransition {
     /// Disconnect from the current room, then connect to the next room. (Most standard model)
     Load,
@@ -31,7 +31,7 @@ pub enum RoomTransition {
 }
 
 
-
+#[derive(Debug)]
 pub struct ClientConfig {
 
     pub identity: Identity,
@@ -50,7 +50,7 @@ impl ClientConfig {
         }
     }
 
-    pub fn default(identity: Identity) -> Self {
+    pub fn default_with_identity(identity: Identity) -> Self {
         Self {
             identity,
             transition: RoomTransition::Load,

@@ -31,10 +31,11 @@ pub mod rooms;
 
 pub mod discovery;
 
+pub mod store;
+
 pub mod prelude {
     pub use crate::types::*;
-    pub use crate::client::Client;
-    pub use crate::client::config::{ClientConfig, RoomTransition};
+    pub use crate::client::{Client, ClientConfig, RoomTransition};
     pub use crate::discovery::ServerList;
     pub use crate::network::NetworkEvent;
 }

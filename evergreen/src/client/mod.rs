@@ -17,7 +17,6 @@
 // AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH 
 // THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-use futures::FutureExt;
 use iroh::{Endpoint, EndpointAddr};
 
 use tokio::{sync::{broadcast, mpsc}, task::JoinHandle};
@@ -25,15 +24,16 @@ use tokio_util::sync::{CancellationToken, DropGuard};
 
 use std::sync::Arc;
 
-mod sync;
-pub mod config;
+mod task;
+use task::{ClientTask, ClientState};
+
+mod config;
+pub use config::ClientConfig;
+pub use config::RoomTransition;
 
 use crate::{discovery::ServerList, network::NetworkEvent, rooms::Room};
 
 const ALPN: &'static str =  "evergreen/0.1.0";
-
-
-use config::ClientConfig;
 
 /// 
 /// 
@@ -45,7 +45,7 @@ pub struct Client {
     
     token: CancellationToken,
 
-    task: tokio::task::JoinHandle<()>,
+    _task: tokio::task::JoinHandle<Result<(), ()>>,
 
     //shared_state: Arc<sync::ClientSharedState>,
 
@@ -71,30 +71,46 @@ impl Client {
         endpoint.online().await;
 
         let token = CancellationToken::new();
-        let loop_token = token.clone().drop_guard();
+        // in the case of the loop ending, this token will be dropped and trigger a cancellation
+        let loop_token = token.clone().drop_guard(); 
 
-        let (broadcast_send, task_recv) = broadcast::channel(256);
-        let (task_send, handle_recv) = mpsc::channel::<NetworkEvent>(1024);
-
-        let handle = tokio::spawn(async move  {
-            client_loop(endpoint, loop_token,  config,  task_recv, task_send).await
-        });
         
+        let send_to_connections = broadcast::Sender::new(256);
+        let (send_to_client_struct, client_struct_recv) = mpsc::channel::<NetworkEvent>(1024);
+
+        let client_task = ClientTask {
+            endpoint,
+            guarded_token: loop_token,
+            config,
+            send_to_connections: send_to_connections.clone(),
+            send_to_client_struct,
+            shared_state: ClientState::new_shared(Vec::new(), Vec::new()),
+            tasks: tokio::task::JoinSet::new(),
+        };
+
+        let handle = client_task.run();
+
         Ok(
             Client{
                 token,
-                task: handle,
-                send_commands: broadcast_send,
-                recv_events: handle_recv
+                _task: handle,
+                send_commands: send_to_connections,
+                recv_events: client_struct_recv
             }
         )
     }
+
     /// This functions takes ownership of a [Client] and then kills it. 
     pub async fn stop_client(self) {
         self.token.cancel();
-    }  
+    }
+    
+    // TODO: Should this function exist? Should it take ownership?
 
+    /// Waits for the inner client task to be stopped
     pub async fn stopped(&self) {
+        // because we added a drop guard to our loop token, 
+        // we don't need ownership to know when the task has stopped running 
         self.token.cancelled().await;
     }
 
@@ -104,7 +120,9 @@ impl Client {
 
     pub async fn connect_to_peers(&self, _room: &Room, peers: &Vec<EndpointAddr>) {
 
-        peers.iter().for_each(|endpoint| {let _ = self.send_commands.send(()); });
+        peers.iter().for_each( |endpoint| {
+            let _ = self.send_commands.send(()); 
+        });
 
         todo!();
     }
@@ -114,7 +132,8 @@ impl Client {
         todo!()
     }
 
-    /// Provides the next event on the network, unless the interior client loop has failed or stopped, then provides [None]
+    /// Provides the next event on the network, 
+    /// unless the interior client loop has failed or stopped, then provides [None]
     pub async fn get_next_event(&mut self) -> Option<NetworkEvent> {
         tokio::select! {
             _ = self.token.cancelled() => {
@@ -126,45 +145,4 @@ impl Client {
         }
 
     }
-}
-
-
-
-async fn client_loop(endpoint: iroh::Endpoint, guarded_token: DropGuard, config: ClientConfig, _broadcast_recv: broadcast::Receiver<()>, _send_updates: mpsc::Sender<NetworkEvent>) {
-
-    let (send_updates, _recv_updates) = tokio::sync::mpsc::channel::<()>(1024);
-    
-    let state: sync::SharedState = Arc::new(sync::ClientState::new(Vec::new(), Vec::new(), send_updates));
-
-    let task_handles: Vec<JoinHandle<()>> = Vec::with_capacity(32);
-
-
-    loop {
-        tokio::select! {
-    
-            _ = guarded_token.token().cancelled() => {
-                for task in task_handles {
-                    task.abort();
-                }
-                break;
-            }
-    
-            maybe_incoming = endpoint.accept() => {
-                let incoming = match maybe_incoming {
-                    None => {return},
-                    Some(incoming) => incoming,
-                };
-    
-                let _task = sync::spawn_connection_loop(incoming, state.clone());
-                
-            } 
-        }
-    }
-}
-
-
-
-
-async fn handle_maybe_incoming(_maybe_incoming: Option<iroh::endpoint::Incoming>, _blocklist: &tokio::sync::RwLock<Vec<iroh::EndpointId>>) -> iroh::endpoint::Incoming {
-    todo!()
 }

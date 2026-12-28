@@ -20,6 +20,7 @@
 
 use iroh::EndpointId;
 pub use iroh::SecretKey as Identity;
+use sha2::Digest;
 
 #[derive(Clone, Debug)]
 pub struct Passport;
@@ -49,4 +50,22 @@ pub struct Peer {
     pub name: String,
     pub passports: Vec<Passport>,
     pub dialing_info: Option<String>,
+}
+
+pub trait Hashable {
+    fn update_hasher<T>(&self, hasher: &mut T) where T: sha2::Digest;
+}
+
+pub trait Sha256 {
+    fn sha256_hash(&self) -> [u8; 32];
+}
+
+impl <T> Sha256 for T where T: Hashable {
+    fn sha256_hash(&self) -> [u8; 32] {
+        let mut hasher = sha2::Sha256::new();
+
+        self.update_hasher(&mut hasher);
+
+        hasher.finalize().into()
+    }
 }

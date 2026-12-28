@@ -1,6 +1,6 @@
 # Evergreen
 
-Evergreen is a networking backend developed for use in FiresideXR, built on top of the [iroh](https://iroh.computer/).
+Evergreen is a networking backend developed for use in FiresideXR, built on top of [iroh](https://iroh.computer/).
 
 
 <div class="warning">Everything is broken and nothing works properly. </div>
@@ -13,7 +13,7 @@ If you believe to have discovered a security issue, reach out via email.
 
 ## Overview
 
-All sessions (rooms) in Evergreen are peer to peer mesh networks. Each peer maintains a connection to every other user in the session. 
+All sessions (rooms) in Evergreen are peer to peer mesh networks. Each peer maintains a connection to every other user in the session, and the room defines a shared context for the 
 
 
 
@@ -22,13 +22,13 @@ All sessions (rooms) in Evergreen are peer to peer mesh networks. Each peer main
 
 ## Why use Evergreen?
 
-Iroh is a fantastic library for establishing peer to peer connections, but it lacks robust forms of discovery for *new* peers. It also makes no assumption about what Iroh will *actually be used for*. These are great assumptions for Iroh to make, but we have more specific requirements when developing games.
+Iroh is a fantastic library for establishing peer to peer connections, but it lacks robust forms of discovery for *new* peers. It makes no assumption about what Iroh will *actually be used for*. These are great assumptions for Iroh to make, but we have more specific requirements when developing games.
 
 In Evergreen, a mesh network of peers that agree on the rules of a game and a shared state is a `Room`. A `Room` is defined by an `APP_ID`, static information about that room (the `PAYLOAD`), and a random `SALT`. The `ROOM_ID` is SHA256 hash of these values. It is a shorthand for referring to the room but is not a replacement for the other identifying information.
 
-A `Room` is discovered by querying Evergreen nodes. These nodes are basic HTTP servers, designed for matchmaking and persistent data storage. A user can query these nodes for rooms that match the given `APP_ID` and optional `PAYLOAD`. This means that nodes are game-agnostic! They will 
+A `Room` is discovered by querying Evergreen nodes. These nodes are basic HTTP servers, designed for matchmaking and persistent data storage. A user can query these nodes for rooms that match the given `APP_ID` and optional `PAYLOAD` information. This means that nodes are game-agnostic! They will support room sharing and data storage for any games built using Evergreen.
 
-Some games may choose to use an empty `PAYLOAD` or `SALT` for various reasons. The "Campfire" space in FiresideXR uses a payload of `CAMPFIRE` with a salt of `0`.
+Some games may choose to use an empty `PAYLOAD` or `SALT` for various reasons. The "Campfire" space in FiresideXR uses a payload of `CAMPFIRE` with a salt of `0`. This means the campfire space is a single persistent room with a canonical `ROOM_ID`. In other cases, a space might has a payload of `THEATRE` with a random `SALT`, such as for an event.
 
 
 
@@ -57,8 +57,8 @@ The applications for flags are numerous but should be considered carefully. Each
 
 There are a few ways to help maintain development and stability of Evergreen. 
 
-- Host an Iroh relay! 
-- We're open source, please contribute!
-- We also will be making donations available in the future. 
+- We're open source, please contribute! 
+- Host an Iroh relay! The more relays, the more fast and stable everyone's connections can be!
 - Host a node! The more nodes on the network, the better Evergreen will be for everyone!
 - Support Iroh! Development and maintenance of Iroh helps all projects downstream
+- We also will be making donations available in the future

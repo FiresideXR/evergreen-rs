@@ -17,11 +17,107 @@
 // AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH 
 // THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+use crate::client::ClientConfig;
+
+use tokio::task::JoinSet;
+
+#[derive(Debug)]
+pub struct ClientTask {
+    pub endpoint: iroh::Endpoint,
+
+    pub guarded_token: DropGuard,
+
+    pub config: ClientConfig,
+
+    pub send_to_connections: broadcast::Sender<()>,
+    pub send_to_client_struct: mpsc::Sender<NetworkEvent>,
+
+    pub shared_state: SharedState,
+
+    pub tasks: JoinSet<()>,
+}
+
+
+impl ClientTask {
+
+    pub fn run(mut self) -> JoinHandle<Result<(), ()>> {
+        tokio::spawn(self.client_loop())
+    }
+
+
+    #[tracing::instrument]
+    async fn client_loop(mut self) -> Result<(), ()> {
+        loop {
+            tokio::select! {
+                _ = self.guarded_token.token().cancelled() => {
+                    return Ok(());
+                }
+        
+                maybe_incoming = self.endpoint.accept() => {
+                    self.handle_maybe_incoming(maybe_incoming).await?;
+                } 
+            }
+        }
+    }
+
+    async fn handle_maybe_incoming(&mut self, maybe_incoming: Option<Incoming>) -> Result<(), ()> {
+
+        let Some(incoming) = maybe_incoming else {return Err(())};
+
+        self.tasks.spawn(connection_loop(incoming));
+
+        return Ok(())
+    }
+}
+
+
+
+
+async fn connection_loop(incoming: Incoming) {
+    todo!()
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 use std::sync::Arc;
-use tokio::sync::{RwLock, broadcast, mpsc, watch};
+use futures::future::Join;
+use iroh::endpoint::Incoming;
+use tokio::{sync::{RwLock, broadcast, mpsc, watch}, task::JoinHandle};
+use tokio_util::sync::DropGuard;
 
 use std::collections::HashMap;
+
+use crate::network::NetworkEvent;
 
 
 #[derive(Debug, Clone, Copy)]
@@ -48,6 +144,7 @@ pub enum InternalEvents {
 
 
 /// State shared by every connection task
+#[derive(Debug)]
 pub struct ClientState {
     // separate RwLocks to prevent potential slowdowns where writing to one field prevents accessing another 
     // 
@@ -62,8 +159,6 @@ pub struct ClientState {
 
     /// Packets to be broadcast across the network
     pub recv_packets: broadcast::Sender<Vec<u8>>,
-
-    pub send_updates: mpsc::Sender<()>,
 
     /// Rooms this peer is _active_ in.
     /// 
@@ -82,31 +177,18 @@ pub struct ClientState {
 }
 
 impl ClientState {
-    pub fn new(passports: Vec<crate::types::Passport>, blocklist: Vec<iroh::EndpointId>, send_updates: mpsc::Sender<()>) -> ClientState {
+    pub fn new(passports: Vec<crate::types::Passport>, blocklist: Vec<iroh::EndpointId>) -> ClientState {
         Self {
             passports: RwLock::new(passports),
             blocklist: RwLock::new(blocklist),
             recv_packets: broadcast::Sender::new(1024),
-            send_updates,
             rooms: watch::Sender::new(Vec::with_capacity(8)),
             peers: RwLock::new(HashMap::with_capacity(8)),
         }
     }
 
-}
-
-/// Helper method for spawning a [`connection_loop`](connection_loop) in a task
-pub async fn spawn_connection_loop(incoming: iroh::endpoint::Incoming, state: SharedState) -> tokio::task::JoinHandle<()> {
-    tokio::spawn(async {connection_loop(incoming, state)}.await)
-}
-
-
-pub async fn connection_loop(_incoming: iroh::endpoint::Incoming, _state: SharedState) {
-
-
-
-
-    todo!()
-
+    pub fn new_shared(passports: Vec<crate::types::Passport>, blocklist: Vec<iroh::EndpointId>) -> SharedState {
+        Arc::new(Self::new(passports, blocklist))
+    }
 
 }
