@@ -92,6 +92,12 @@ async fn do_client_loop(mut client: Client) -> anyhow::Result<()> {
             // NetworkEvent::FriendshipAccepted(peer) => {
 
             // },
+            NetworkEvent::ConnectionOpened(public_key) => {
+
+            },
+            NetworkEvent::ConnectionClosed(public_key) => {
+                
+            },
         }
         
     }

@@ -21,6 +21,7 @@ use crate::rooms::Room;
 
 use crate::types::Peer;
 
+use iroh::PublicKey;
 use tokio::sync::oneshot;
 
 /// A generic struct used for various ['NetworkEvents'](NetworkEvent)
@@ -32,7 +33,7 @@ pub struct Request {
 }
 
 impl Request {
-    fn new() -> (Self, oneshot::Receiver<bool>) {
+    pub fn new() -> (Self, oneshot::Receiver<bool>) {
         let (send, recv) = oneshot::channel::<bool>();
         (Self{inner_sender: send}, recv)
     }
@@ -60,7 +61,20 @@ pub enum NetworkEvent {
     PeerJoined(Peer),
     PeerLeft(Peer),
 
+    ConnectionOpened(PublicKey),
+    ConnectionClosed(PublicKey),
+
     Packet(Peer, Vec<u8>),
 
 
+}
+
+use tokio::sync::mpsc;
+
+impl NetworkEvent {
+    pub async fn join_request(peer: Peer) -> (Self, oneshot::Receiver<bool>) {
+        let (request, recv) = Request::new();
+
+        (NetworkEvent::JoinRequested(peer, request), recv)
+    }
 }

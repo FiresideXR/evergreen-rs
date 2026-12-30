@@ -19,7 +19,9 @@
 
 #![doc = include_str!("../README.md")]
 
-mod client;
+const ALPN: &'static str =  "evergreen/0.1.0";
+
+pub mod client;
 
 pub mod types;
 
@@ -30,6 +32,8 @@ pub mod network;
 pub mod rooms;
 
 pub mod discovery;
+
+pub mod router;
 
 pub mod store;
 

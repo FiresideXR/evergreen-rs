@@ -20,10 +20,6 @@
 syntax = "proto3";
 
 
-message Passport {
-    string jwt = 1;
-}
-
 
 enum PeerState {
     // Do not send or receive data for this peer
@@ -33,15 +29,14 @@ enum PeerState {
 }
 
 message InitPacket {
-    string ticket = 1;
     // "who/what" I am
-    repeated Passport passports = 2;
+    repeated string passports = 1;
     // Where I think I am (if using rooms)
-    optional uint64 room_id = 3;
+    optional string room_id = 2; // no 128 bit support :<
     // Who I'm with (may be empty)
-    repeated string other_peers = 4;
+    repeated string other_peers = 3;
     // Other optional connection data (per implementer of evergreen)
-    optional bytes data = 5;
+    optional bytes data = 4;
 }
 
 message UpdatePacket {
@@ -57,68 +52,9 @@ message DataPacket {
 message BasePacket {
     uint64 timestamp = 1;
     oneof packet {
-        InitPacket init_packet = 2;
-        
-        UpdatePacket update_packet = 3;
+        UpdatePacket update_packet = 2;
 
-        DataPacket data_packet = 4;
+        DataPacket data_packet = 3;
 
     }
-}
-
-message PuppetCommand {
-    uint32 object_id = 1;
-    oneof command {
-        Puppet puppet = 2;
-    }
-}
-
-
-message CreateObject {
-    string object = 1;
-}
-
-message DestroyObject {
-
-}
-
-message ReleaseObject {
-
-}
-
-message TakeoverObject {
-
-}
-
-message Puppet {
-    repeated sint32 transform = 2;
-}
-
-
-message AvatarChange {
-    string head = 1;
-    string torso = 2;
-
-    // technically includes two extra bytes here that will never be used. 
-    // theoretically room for improvement but practically I have my doubts.
-    fixed32 primary_color = 3;
-    fixed32 secondary_color = 4;
-
-    // string head_widget = 5;
-    // string torso_widget = 6;
-}
-
-
-// Transforms for the head and hands.
-// The only valid number of ints in these repeated fields is 12. Any more or less and the packet is discarded.
-message AvatarTransform {
-    repeated sint32 head = 1;
-    repeated sint32 right_hand = 2;
-    repeated sint32 left_hand = 3;
-}
-
-
-
-message VoipData {
-    bytes data = 1;
 }

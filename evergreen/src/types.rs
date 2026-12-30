@@ -18,17 +18,33 @@
 // THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
-use iroh::EndpointId;
+use iroh::{EndpointId, PublicKey};
 pub use iroh::SecretKey as Identity;
 use sha2::Digest;
 
+#[derive(Debug, thiserror::Error)]
+#[error("The provided jwt was malformed")]
+pub struct PassportParseError;
+
 #[derive(Clone, Debug)]
-pub struct Passport;
+pub struct Passport {
+    jwt: String,
+    identity: PublicKey,
+}
 
 impl Passport {
     pub fn to_string(&self) -> String {
         todo!()
     }
+
+    pub fn jwt(&self) -> &str {
+        &self.jwt
+    }
+
+    pub fn identity(&self) -> &PublicKey{
+        &self.identity
+    }
+
 }
 
 
@@ -44,7 +60,7 @@ impl PeerInfo {
 }
 
 /// Representation of a peer sharing the room with us
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Peer {
     pub identity: EndpointId,
     pub name: String,
@@ -69,3 +85,42 @@ impl <T> Sha256 for T where T: Hashable {
         hasher.finalize().into()
     }
 }
+
+use iroh::endpoint::{Connection, WeakConnectionHandle};
+
+#[derive(Debug)]
+pub struct WeakConnectionWrapper{
+    handle: WeakConnectionHandle,
+    public_key: iroh::PublicKey,
+}
+
+impl From<&Connection> for WeakConnectionWrapper {
+    fn from(value: &Connection) -> Self {
+        WeakConnectionWrapper {
+            handle: value.weak_handle(),
+            public_key: value.remote_id(),
+        }
+    }
+}
+
+impl std::ops::Deref for WeakConnectionWrapper {
+    type Target = WeakConnectionHandle;
+
+    fn deref(&self) -> &Self::Target {
+        &self.handle
+    }
+}
+
+impl PartialEq for WeakConnectionWrapper {
+    fn eq(&self, other: &Self) -> bool {
+        self.public_key.as_bytes() == other.public_key.as_bytes()
+    }
+}
+
+impl std::hash::Hash for WeakConnectionWrapper {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.public_key.hash(state);
+    }
+}
+
+impl Eq for WeakConnectionWrapper{}

@@ -17,15 +17,14 @@
 // AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH 
 // THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+use iroh::protocol::Router;
 use iroh::{Endpoint, EndpointAddr};
 
-use tokio::{sync::{broadcast, mpsc}, task::JoinHandle};
-use tokio_util::sync::{CancellationToken, DropGuard};
+use tokio::sync::{broadcast, mpsc};
+use tokio_util::sync::CancellationToken;
 
-use std::sync::Arc;
-
-mod task;
-use task::{ClientTask, ClientState};
+pub mod protocol;
+use protocol::{ClientTask, ClientState, SharedState};
 
 mod config;
 pub use config::ClientConfig;
@@ -47,9 +46,11 @@ pub struct Client {
 
     _task: tokio::task::JoinHandle<Result<(), ()>>,
 
-    //shared_state: Arc<sync::ClientSharedState>,
+    shared_state: SharedState,
 
     send_commands: broadcast::Sender<()>,
+
+    send_new_connection: mpsc::Sender<EndpointAddr>,
 
     recv_events: mpsc::Receiver<NetworkEvent>
 }
@@ -61,6 +62,8 @@ impl Client {
     /// 
     /// 
     pub async fn create_and_start(config: ClientConfig) -> Result<Self, iroh::endpoint::BindError> {
+
+        Router
 
         let endpoint = Endpoint::builder(iroh::endpoint::presets::N0)
             .alpns(vec![ALPN.into()])
@@ -77,14 +80,18 @@ impl Client {
         
         let send_to_connections = broadcast::Sender::new(256);
         let (send_to_client_struct, client_struct_recv) = mpsc::channel::<NetworkEvent>(1024);
+        let (send_to_internal, internal_recv) = mpsc::channel::<EndpointAddr>(128);
+
+        let shared_state = ClientState::new_shared(endpoint.clone(), send_to_internal.clone(), send_to_client_struct.clone());
 
         let client_task = ClientTask {
             endpoint,
             guarded_token: loop_token,
             config,
+            new_endpoint_addr: internal_recv,
             send_to_connections: send_to_connections.clone(),
             send_to_client_struct,
-            shared_state: ClientState::new_shared(Vec::new(), Vec::new()),
+            shared_state: shared_state.clone(),
             tasks: tokio::task::JoinSet::new(),
         };
 
@@ -94,7 +101,9 @@ impl Client {
             Client{
                 token,
                 _task: handle,
+                shared_state,
                 send_commands: send_to_connections,
+                send_new_connection: send_to_internal,
                 recv_events: client_struct_recv
             }
         )
@@ -120,7 +129,7 @@ impl Client {
 
     pub async fn connect_to_peers(&self, _room: &Room, peers: &Vec<EndpointAddr>) {
 
-        peers.iter().for_each( |endpoint| {
+        peers.iter().for_each( |_endpoint| {
             let _ = self.send_commands.send(()); 
         });
 

@@ -29,6 +29,20 @@ pub struct Room {
     hashed_room_id: u128,
 }
 
+// #[derive(Debug, Clone, Copy)]
+// pub struct RoomID {
+//     id: [u8; 32],
+// }
+
+// impl From<u8> for RoomID {
+//     // Just a handy constructor for debugging
+//     fn from(value: u8) -> Self {
+//         Self {
+//             id: [value; 32]
+//         }
+//     }
+// }
+
 impl std::fmt::Display for Room {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "room-{}", self.hashed_room_id)?;
